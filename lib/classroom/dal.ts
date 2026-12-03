@@ -8,7 +8,7 @@ import { isTrialPlan, studentCourses } from "./plans";
 import { kstDate } from "./stats";
 import { isCatBreed } from "./cat";
 import { isMembershipPlan } from "./membership";
-import { stepTrialCourses } from "./preview";
+import { stepTrialCourses, withoutEndedStepTrials } from "./preview";
 import { stepTrialLessons } from "./step-trial";
 
 /** 선생님 세션이 유효한지 (비밀번호가 바뀌면 기존 세션은 무효) */
@@ -54,9 +54,11 @@ export const checkStudent = cache(async () => {
     return { denied: "plan-ended" as StudentDenial };
   }
   const courses = trialEnded ? [] : studentCourses(student.plan, student.courses as string[] | null);
-  const early = ((student.early_courses as string[] | null) ?? []) as string[];
+  const today = kstDate(new Date());
+  // 기한(7일)이 지난 1주 체험은 빼서 보통 무료회원처럼 보이게 한다
+  const early = withoutEndedStepTrials(((student.early_courses as string[] | null) ?? []) as string[], today);
   // 1주 체험(차례로 열림): 지금 열린 강의를 "lesson:<id>"로 넣어 둔다 (이미 수강 중인 과정은 제외)
-  const stepCourses = stepTrialCourses(early).filter((c) => !(courses as string[]).includes(c));
+  const stepCourses = stepTrialCourses(early, today).filter((c) => !(courses as string[]).includes(c));
   const stepOpen = (await stepTrialLessons(student.id as string, stepCourses)).filter((l) => l.open).map((l) => `lesson:${l.id}`);
   return {
     student: {

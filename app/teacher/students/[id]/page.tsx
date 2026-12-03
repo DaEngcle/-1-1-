@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase";
-import { getStudentStats } from "@/lib/classroom/stats";
+import { getStudentStats, kstDate } from "@/lib/classroom/stats";
+import { parseStepTrial } from "@/lib/classroom/preview";
 import { getCourseProgress, getLessonProgress } from "@/lib/classroom/progress";
 import { getEngagement } from "@/lib/classroom/engagement";
 import { getAnswers, getTests } from "@/lib/classroom/level-test-data";
@@ -431,22 +432,27 @@ export default async function TeacherStudentPage({
             </SubmitButton>
           </form>
         )}
-        {!studentCourses(student.plan, student.courses).includes("bootcamp") && (
-          <form
-            action={setStepTrial.bind(null, student.id, "bootcamp", !(student.early_courses ?? []).includes("week:bootcamp"))}
-            className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-sm"
-          >
-            <span className="text-xs font-semibold text-zinc-700">
-              🎁 부트캠프 1주 체험 {(student.early_courses ?? []).includes("week:bootcamp") ? "열림" : "안 열림"}
-            </span>
-            <SubmitButton className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold">
-              {(student.early_courses ?? []).includes("week:bootcamp") ? "체험 닫기" : "1주 체험 열어주기"}
-            </SubmitButton>
-            <span className="w-full text-xs text-zinc-500">
-              Week 1(Day 1~5·복습)을 Day 1부터 차례로 열어요. 영상을 90% 이상 보면 다음 강의가 열려요. 체험판 교재(Day 1~5)도 같이 열려요.
-            </span>
-          </form>
-        )}
+        {!studentCourses(student.plan, student.courses).includes("bootcamp") && (() => {
+          const trial = ((student.early_courses ?? []) as string[]).map(parseStepTrial).find((t) => t?.course === "bootcamp");
+          const ended = Boolean(trial?.until && trial.until < kstDate(new Date()));
+          return (
+            <form
+              action={setStepTrial.bind(null, student.id, "bootcamp", !trial || ended)}
+              className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-sm"
+            >
+              <span className="text-xs font-semibold text-zinc-700">
+                🎁 부트캠프 1주 체험{" "}
+                {!trial ? "안 열림" : ended ? `끝남 (${trial.until}까지였어요)` : trial.until ? `열림 · ${trial.until}까지` : "열림 (기한 없음)"}
+              </span>
+              <SubmitButton className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold">
+                {!trial ? "1주 체험 열어주기" : ended ? "오늘부터 7일 다시 열기" : "체험 닫기"}
+              </SubmitButton>
+              <span className="w-full text-xs text-zinc-500">
+                Week 1(Day 1~5·복습)을 Day 1부터 차례로 열어요. 영상을 90% 이상 보면 다음 강의가 열려요. 오늘부터 7일 지나면 저절로 닫혀요. 체험판 교재(Day 1~5)도 같이 열려요.
+              </span>
+            </form>
+          );
+        })()}
         {!student.plan && (
           <form
             action={setVocaFull.bind(null, student.id, !(student.early_courses ?? []).includes("voca"))}

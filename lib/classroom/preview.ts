@@ -19,12 +19,35 @@ export function grantedLessonIds(earlyCourses: readonly string[]) {
   return earlyCourses.filter((c) => c.startsWith("lesson:")).map((c) => c.slice(7));
 }
 
-/** 1주 체험(차례로 열림): early_courses 안에 "week:<과정>"으로 저장. 그 과정 1주차만, 앞 강의를 완강하면 다음 강의가 열린다 */
+/**
+ * 1주 체험(차례로 열림): early_courses 안에 "week:<과정>@<마지막 날>"로 저장 (예: week:bootcamp@2026-12-09).
+ * 그 과정 1주차만, 앞 강의를 완강하면 다음 강의가 열린다. 마지막 날(한국 날짜)이 지나면 체험이 끝나고 보통 무료회원처럼 된다.
+ * 날짜 없는 "week:<과정>"은 기한 없음.
+ */
 export const STEP_TRIAL_PREFIX = "week:";
 export const STEP_TRIAL_WEEK = 1;
+export const STEP_TRIAL_DAYS = 7;
 
-export function stepTrialCourses(earlyCourses: readonly string[]) {
-  return earlyCourses.filter((c) => c.startsWith(STEP_TRIAL_PREFIX)).map((c) => c.slice(STEP_TRIAL_PREFIX.length));
+export function parseStepTrial(entry: string): { course: string; until: string | null } | null {
+  if (!entry.startsWith(STEP_TRIAL_PREFIX)) return null;
+  const [course, until] = entry.slice(STEP_TRIAL_PREFIX.length).split("@");
+  return { course, until: until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : null };
+}
+
+/** 지금 1주 체험 중인 과정 (today: 한국 날짜 YYYY-MM-DD) */
+export function stepTrialCourses(earlyCourses: readonly string[], today: string) {
+  return earlyCourses
+    .map(parseStepTrial)
+    .filter((t): t is { course: string; until: string | null } => t != null && (!t.until || t.until >= today))
+    .map((t) => t.course);
+}
+
+/** 기한이 지난 1주 체험 표시는 빼고 돌려준다 */
+export function withoutEndedStepTrials(earlyCourses: readonly string[], today: string) {
+  return earlyCourses.filter((c) => {
+    const t = parseStepTrial(c);
+    return !t || !t.until || t.until >= today;
+  });
 }
 
 /**
@@ -44,7 +67,7 @@ export function canOpenLesson(
 ) {
   if (earlyCourses.includes(l.course_id)) return true;
   if (l.id && earlyCourses.includes(`lesson:${l.id}`)) return true;
-  if (earlyCourses.includes(`${STEP_TRIAL_PREFIX}${l.course_id}`) && !courses.includes(l.course_id)) return false;
+  if (!courses.includes(l.course_id) && earlyCourses.some((c) => parseStepTrial(c)?.course === l.course_id)) return false;
   if (courseStatus !== "open") return false;
   if (isPreviewLesson(l)) return true;
   return courses.includes(l.course_id) && (!isTrial || isTrialLesson(l));

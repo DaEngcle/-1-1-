@@ -6,7 +6,8 @@ import { createServerSupabaseClient } from "@/lib/supabase";
 import { requireTeacher } from "@/lib/classroom/dal";
 import { generateLoginCode, hashLoginCode } from "@/lib/classroom/login-code";
 import { COURSE_IDS, accessUntil, isPlanId, planForCourses } from "@/lib/classroom/plans";
-import { kstDate } from "@/lib/classroom/stats";
+import { addDays, kstDate } from "@/lib/classroom/stats";
+import { STEP_TRIAL_DAYS, STEP_TRIAL_PREFIX, parseStepTrial } from "@/lib/classroom/preview";
 import { TALK_PASS } from "@/lib/classroom/interview-scenarios";
 import { randomBytes } from "node:crypto";
 import { hashPassword } from "@/lib/classroom/password";
@@ -279,15 +280,16 @@ const STEP_TRIAL_BOOK: Record<string, string> = { bootcamp: "trial-bootcamp-week
 
 /**
  * 1주 체험(차례로 열림) 열기 / 닫기: 그 과정 1주차를 Day 1부터, 앞 강의를 완강하면 다음 강의가 열린다.
- * 열 때 체험판 교재(1주치)도 같이 열어 준다. 닫아도 이미 받은 교재 권한은 그대로 둔다.
+ * 열면 오늘부터 7일간 (지나면 저절로 닫힘). 열 때 체험판 교재(1주치)도 같이 열어 준다. 닫아도 이미 받은 교재 권한은 그대로 둔다.
  */
 export async function setStepTrial(id: string, course: string, on: boolean) {
   await requireTeacher();
   if (!(COURSE_IDS as readonly string[]).includes(course)) return;
   const supabase = createServerSupabaseClient();
   const { data: row } = await supabase.from("students").select("early_courses").eq("id", id).maybeSingle();
-  const flag = `week:${course}`;
-  const rest = ((row?.early_courses as string[] | null) ?? []).filter((c) => c !== flag);
+  // 오늘부터 7일 (마지막 날까지 열림)
+  const flag = `${STEP_TRIAL_PREFIX}${course}@${addDays(kstDate(new Date()), STEP_TRIAL_DAYS - 1)}`;
+  const rest = ((row?.early_courses as string[] | null) ?? []).filter((c) => parseStepTrial(c)?.course !== course);
   await supabase.from("students").update({ early_courses: on ? [...rest, flag] : rest }).eq("id", id);
   const book = STEP_TRIAL_BOOK[course];
   if (on && book) {
