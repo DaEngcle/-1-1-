@@ -19,6 +19,7 @@ import {
   setHideFromProgress,
   setGrammarPaid,
   setVocaFull,
+  setStepTrial,
   setStudentActive,
   updateMemo,
 } from "../actions";
@@ -428,6 +429,22 @@ export default async function TeacherStudentPage({
             <SubmitButton className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold">
               {(student.early_courses ?? []).includes("grammar") ? "다시 잠그기" : "결제 확인, 열어주기"}
             </SubmitButton>
+          </form>
+        )}
+        {!studentCourses(student.plan, student.courses).includes("bootcamp") && (
+          <form
+            action={setStepTrial.bind(null, student.id, "bootcamp", !(student.early_courses ?? []).includes("week:bootcamp"))}
+            className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-sm"
+          >
+            <span className="text-xs font-semibold text-zinc-700">
+              🎁 부트캠프 1주 체험 {(student.early_courses ?? []).includes("week:bootcamp") ? "열림" : "안 열림"}
+            </span>
+            <SubmitButton className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold">
+              {(student.early_courses ?? []).includes("week:bootcamp") ? "체험 닫기" : "1주 체험 열어주기"}
+            </SubmitButton>
+            <span className="w-full text-xs text-zinc-500">
+              Week 1(Day 1~5·복습)을 Day 1부터 차례로 열어요. 영상을 90% 이상 보면 다음 강의가 열려요. 체험판 교재(Day 1~5)도 같이 열려요.
+            </span>
           </form>
         )}
         {!student.plan && (

@@ -9,6 +9,8 @@ import {
 import { requireStudent } from "@/lib/classroom/dal";
 import { COURSE_APPLY_LINKS, COURSE_SHORT, upgradePlanFor } from "@/lib/classroom/plans";
 import { ScrollToLesson } from "./scroll-to-lesson";
+import { stepTrialLessons } from "@/lib/classroom/step-trial";
+import { COMPLETE_PERCENT } from "@/lib/classroom/progress-rules";
 
 /** 과정별 색 (Level 1.0은 교재 표지의 노란색) */
 const THEME: Record<string, { tab: string; badge: string; icon: string }> = {
@@ -130,7 +132,9 @@ export default async function StudentLessonsPage({
   // 수강권이 없거나 준비 중인 과정은 한글 목차만 보여준다 (레슨 내용은 상세 페이지에서 막힘)
   if (!canSee) {
     const granted = grantedLessonIds(student.earlyCourses);
-    const [{ data: tocRows }, { data: previewRows }, { count: sentenceCount }, { data: giftRows }] =
+    // 1주 체험(차례로 열림) 과정: 맛보기 대신 열린 강의만, 앞 강의를 완강하면 다음 강의
+    const stepView = student.stepCourses.includes(course.id);
+    const [{ data: tocRows }, { data: previewRows }, { count: sentenceCount }, { data: giftRows }, stepRows] =
       await Promise.all([
         supabase
           .from("lessons")
@@ -148,8 +152,8 @@ export default async function StudentLessonsPage({
           .eq("course_id", course.id)
           .eq("kind", "day")
           .eq("is_published", true)
-          // 준비 중인 과정은 맛보기 없음
-          .lte("day_number", preparing ? 0 : PREVIEW_DAYS),
+          // 준비 중인 과정·1주 체험 과정은 맛보기 없음
+          .lte("day_number", preparing || stepView ? 0 : PREVIEW_DAYS),
         supabase
           .from("lesson_items")
           .select("id, lessons!inner(course_id, is_published)", {
@@ -162,8 +166,11 @@ export default async function StudentLessonsPage({
         granted.length
           ? supabase.from("lessons").select("id, title").eq("course_id", course.id).eq("is_published", true).in("id", granted)
           : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+        stepView ? stepTrialLessons(student.id, [course.id]) : Promise.resolve([]),
       ]);
     const gifts = new Set((giftRows ?? []).map((g) => g.id as string));
+    const step = new Map(stepRows.map((r) => [r.id, r]));
+    const stepDone = stepRows.filter((r) => r.done).length;
     const toc = (tocRows ?? []) as Lesson[];
     if (toc.length === 0) {
       return (
@@ -203,10 +210,17 @@ export default async function StudentLessonsPage({
           className={`flex flex-col gap-2 rounded-2xl p-4 ${theme.badge}`}
         >
           <p className="font-bold">
-            {preparing
-              ? `🛠 지금 열심히 준비 중이에요! 목차 먼저 공개해요 (${course.subtitle ?? "곧 오픈"})`
-              : `🔒 ${upgrade ? upgrade.name : "상위 과정"} 수강생에게 열리는 과정이에요`}
+            {stepView
+              ? `🎁 다니엘 쌤이 열어 드린 1주 체험이에요 (Week 1 · ${stepDone}/${stepRows.length} 완강)`
+              : preparing
+                ? `🛠 지금 열심히 준비 중이에요! 목차 먼저 공개해요 (${course.subtitle ?? "곧 오픈"})`
+                : `🔒 ${upgrade ? upgrade.name : "상위 과정"} 수강생에게 열리는 과정이에요`}
           </p>
+          {stepView && (
+            <p className="text-sm font-semibold">
+              Day 1부터 차례로 들어요. 강의 영상을 {COMPLETE_PERCENT}% 이상 보면 다음 강의가 열려요.
+            </p>
+          )}
           {info && (
             <p className="text-sm leading-relaxed opacity-90">{info.intro}</p>
           )}
@@ -224,7 +238,7 @@ export default async function StudentLessonsPage({
               </span>
             ))}
           </div>
-          {previewTitle.size > 0 && (
+          {previewTitle.size > 0 && !stepView && (
             <p className="text-sm font-semibold">
               🎁 Day 1~{PREVIEW_DAYS}은 맛보기로 무료 공개! 영상 보고 쉐도잉까지
               해보세요.
@@ -258,7 +272,13 @@ export default async function StudentLessonsPage({
                         </span>
                       </span>
                       <span className="shrink-0 rounded-full bg-[#ffd23f] px-2 py-0.5 text-xs font-bold text-zinc-900">
-                        {gifts.has(l.id) ? "🎁 선물 강의" : "🎁 맛보기"}
+                        {step.get(l.id)?.done
+                          ? "✅ 완강"
+                          : step.has(l.id)
+                            ? "▶ 지금 들을 강의"
+                            : gifts.has(l.id)
+                              ? "🎁 선물 강의"
+                              : "🎁 맛보기"}
                       </span>
                     </Link>
                   </li>
@@ -279,7 +299,11 @@ export default async function StudentLessonsPage({
                         {l.title_ko ?? "주간 복습 드릴"}
                       </span>
                     </span>
-                    <span className="shrink-0 text-sm opacity-40">🔒</span>
+                    {step.has(l.id) ? (
+                      <span className="shrink-0 text-xs font-semibold text-zinc-500">🔒 앞 강의 완강하면 열려요</span>
+                    ) : (
+                      <span className="shrink-0 text-sm opacity-40">🔒</span>
+                    )}
                   </li>
                 ),
               )}

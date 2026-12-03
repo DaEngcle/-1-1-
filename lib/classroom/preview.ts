@@ -19,12 +19,21 @@ export function grantedLessonIds(earlyCourses: readonly string[]) {
   return earlyCourses.filter((c) => c.startsWith("lesson:")).map((c) => c.slice(7));
 }
 
+/** 1주 체험(차례로 열림): early_courses 안에 "week:<과정>"으로 저장. 그 과정 1주차만, 앞 강의를 완강하면 다음 강의가 열린다 */
+export const STEP_TRIAL_PREFIX = "week:";
+export const STEP_TRIAL_WEEK = 1;
+
+export function stepTrialCourses(earlyCourses: readonly string[]) {
+  return earlyCourses.filter((c) => c.startsWith(STEP_TRIAL_PREFIX)).map((c) => c.slice(STEP_TRIAL_PREFIX.length));
+}
+
 /**
  * 레슨을 열 수 있는지.
  * - 열린 과정: 수강권에 있거나, 미리 열어준 과정이거나, 맛보기(Day 1~3)
  * - 무료 체험 중이면 수강권 과정도 앞부분(Day 1~20)만
  * - 준비 중인 과정: 선생님이 미리 열어준 학생만
  * - 선생님이 이 학생에게만 따로 열어준 강의(선물 강의)
+ * - 1주 체험 과정: 지금까지 열린 강의만 (맛보기 Day 1~3도 차례대로. 열린 강의는 dal에서 "lesson:<id>"로 넣어 준다)
  */
 export function canOpenLesson(
   courses: readonly string[],
@@ -35,6 +44,7 @@ export function canOpenLesson(
 ) {
   if (earlyCourses.includes(l.course_id)) return true;
   if (l.id && earlyCourses.includes(`lesson:${l.id}`)) return true;
+  if (earlyCourses.includes(`${STEP_TRIAL_PREFIX}${l.course_id}`) && !courses.includes(l.course_id)) return false;
   if (courseStatus !== "open") return false;
   if (isPreviewLesson(l)) return true;
   return courses.includes(l.course_id) && (!isTrial || isTrialLesson(l));

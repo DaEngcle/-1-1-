@@ -8,6 +8,8 @@ import { isTrialPlan, studentCourses } from "./plans";
 import { kstDate } from "./stats";
 import { isCatBreed } from "./cat";
 import { isMembershipPlan } from "./membership";
+import { stepTrialCourses } from "./preview";
+import { stepTrialLessons } from "./step-trial";
 
 /** 선생님 세션이 유효한지 (비밀번호가 바뀌면 기존 세션은 무효) */
 export const isTeacher = cache(async () => {
@@ -51,6 +53,11 @@ export const checkStudent = cache(async () => {
   if (ended && !trialEnded && !membershipEnded) {
     return { denied: "plan-ended" as StudentDenial };
   }
+  const courses = trialEnded ? [] : studentCourses(student.plan, student.courses as string[] | null);
+  const early = ((student.early_courses as string[] | null) ?? []) as string[];
+  // 1주 체험(차례로 열림): 지금 열린 강의를 "lesson:<id>"로 넣어 둔다 (이미 수강 중인 과정은 제외)
+  const stepCourses = stepTrialCourses(early).filter((c) => !(courses as string[]).includes(c));
+  const stepOpen = (await stepTrialLessons(student.id as string, stepCourses)).filter((l) => l.open).map((l) => `lesson:${l.id}`);
   return {
     student: {
       id: student.id as string,
@@ -61,13 +68,15 @@ export const checkStudent = cache(async () => {
       catName: (student.cat_name as string | null) ?? null,
       plan: (student.plan as string | null) ?? null,
       accessUntil: (student.access_until as string | null) ?? null,
-      courses: trialEnded ? [] : studentCourses(student.plan, student.courses as string[] | null),
+      courses,
       /** 앱 멤버십 이용 중 (강의는 없고 앱 기능만 열림) */
       member: isMembershipPlan(student.plan) && !membershipEnded,
       /** 무료 체험 중인지 (강의는 앞부분만 열린다) */
       isTrial: !trialEnded && isTrialPlan(student.plan),
       /** 준비 중이어도 이 학생에게만 미리 열린 과정 */
-      earlyCourses: ((student.early_courses as string[] | null) ?? []) as string[],
+      earlyCourses: [...early, ...stepOpen],
+      /** 1주 체험(차례로 열림) 중인 과정 */
+      stepCourses,
       /** 비밀번호가 초기화되어 새로 정해야 하는지 */
       mustChangePassword: student.must_change_password === true,
     },

@@ -3,6 +3,7 @@ import { ClipPlayer } from "@/app/_ui/clip-player";
 import { notFound } from "next/navigation";
 import { canOpenLesson, isTrialLesson, PREVIEW_DAYS } from "@/lib/classroom/preview";
 import { upgradePlanFor } from "@/lib/classroom/plans";
+import { COMPLETE_PERCENT } from "@/lib/classroom/progress-rules";
 import {
   createServerSupabaseClient,
   type ClassRecording,
@@ -40,6 +41,8 @@ export default async function StudentLessonPage({
   if (!canOpenLesson(student.courses, lesson, courseRow?.status, student.earlyCourses, student.isTrial)) notFound();
   // 선생님이 이 학생에게만 열어준 강의 (선물 강의)
   const isGift = student.earlyCourses.includes(`lesson:${lesson.id}`);
+  // 1주 체험(차례로 열림): 앞 강의를 완강하면 다음 강의가 열린다
+  const isStep = student.stepCourses.includes(lesson.course_id);
   const isPreview =
     !isGift && !(student.courses as string[]).includes(lesson.course_id) && !student.earlyCourses.includes(lesson.course_id);
   const upgrade = upgradePlanFor(lesson.course_id);
@@ -106,9 +109,11 @@ export default async function StudentLessonPage({
   const nextRow = neighborRows?.find((n) => n.sort_order > lesson.sort_order);
   // 맛보기 학생은 맛보기 레슨까지만 다음으로 넘어간다
   // 체험 학생은 Day 20까지만
+  const nextLockedByStep = Boolean(isStep && nextRow && !student.earlyCourses.includes(`lesson:${nextRow.id}`));
   const next =
     (isPreview && lesson.day_number != null && lesson.day_number >= PREVIEW_DAYS) ||
-    (student.isTrial && nextRow && !isTrialLesson(nextRow))
+    (student.isTrial && nextRow && !isTrialLesson(nextRow)) ||
+    nextLockedByStep
       ? undefined
       : nextRow;
 
@@ -138,10 +143,20 @@ export default async function StudentLessonPage({
         {lesson.description && <p className="text-sm text-zinc-600">{lesson.description}</p>}
       </div>
 
-      {isGift && !(student.courses as string[]).includes(lesson.course_id) && (
-        <section className="rounded-2xl bg-[#ffd23f] p-4 text-zinc-900">
-          <p className="font-bold">🎁 다니엘 쌤이 특별히 열어 드린 선물 강의예요</p>
+      {isStep ? (
+        <section className="flex flex-col gap-1 rounded-2xl bg-[#ffd23f] p-4 text-zinc-900">
+          <p className="font-bold">🎁 다니엘 쌤이 열어 드린 1주 체험 강의예요</p>
+          <p className="text-sm opacity-90">
+            강의 영상을 {COMPLETE_PERCENT}% 이상 보면 다음 강의가 열려요. 쉐도잉 녹음하고 AI 발음 채점도 받아보세요.
+          </p>
         </section>
+      ) : (
+        isGift &&
+        !(student.courses as string[]).includes(lesson.course_id) && (
+          <section className="rounded-2xl bg-[#ffd23f] p-4 text-zinc-900">
+            <p className="font-bold">🎁 다니엘 쌤이 특별히 열어 드린 선물 강의예요</p>
+          </section>
+        )
       )}
 
       {isPreview && (
@@ -232,7 +247,16 @@ export default async function StudentLessonPage({
 
       <nav className="flex justify-between text-sm">
         {prev ? <Link href={`/student/lessons/${prev.id}`} className="text-zinc-600 underline">← 이전</Link> : <span />}
-        {next ? <Link href={`/student/lessons/${next.id}`} className="text-zinc-600 underline">다음 →</Link> : <span />}
+        {next ? (
+          <Link href={`/student/lessons/${next.id}`} className="text-zinc-600 underline">다음 →</Link>
+        ) : nextLockedByStep && nextRow?.week_number === lesson.week_number ? (
+          <span className="text-right text-xs text-zinc-500">
+            🔒 영상 {COMPLETE_PERCENT}% 이상 보고{" "}
+            <Link href={`/student/lessons/${lesson.id}`} className="underline">새로고침</Link>하면 다음 강의가 열려요
+          </span>
+        ) : (
+          <span />
+        )}
       </nav>
     </>
   );

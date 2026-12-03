@@ -269,8 +269,31 @@ export async function setEarlyCourses(formData: FormData) {
   // '보카 전체 열기'(voca) 표시는 과정 체크와 따로 관리하니 그대로 둔다
   const { data: row } = await supabase.from("students").select("early_courses").eq("id", id).maybeSingle();
   // '보카 전체 열기'와 학생에게만 열어준 강의("lesson:...")는 그대로 둔다
-  const keep = ((row?.early_courses as string[] | null) ?? []).filter((c) => c === "voca" || c === "grammar" || c.startsWith("lesson:"));
+  const keep = ((row?.early_courses as string[] | null) ?? []).filter((c) => c === "voca" || c === "grammar" || c.startsWith("lesson:") || c.startsWith("week:"));
   await supabase.from("students").update({ early_courses: [...courses, ...keep] }).eq("id", id);
+  revalidatePath(`/teacher/students/${id}`);
+}
+
+/** 체험판 교재 (1주 체험 학생에게 같이 열어 준다) */
+const STEP_TRIAL_BOOK: Record<string, string> = { bootcamp: "trial-bootcamp-week1.pdf" };
+
+/**
+ * 1주 체험(차례로 열림) 열기 / 닫기: 그 과정 1주차를 Day 1부터, 앞 강의를 완강하면 다음 강의가 열린다.
+ * 열 때 체험판 교재(1주치)도 같이 열어 준다. 닫아도 이미 받은 교재 권한은 그대로 둔다.
+ */
+export async function setStepTrial(id: string, course: string, on: boolean) {
+  await requireTeacher();
+  if (!(COURSE_IDS as readonly string[]).includes(course)) return;
+  const supabase = createServerSupabaseClient();
+  const { data: row } = await supabase.from("students").select("early_courses").eq("id", id).maybeSingle();
+  const flag = `week:${course}`;
+  const rest = ((row?.early_courses as string[] | null) ?? []).filter((c) => c !== flag);
+  await supabase.from("students").update({ early_courses: on ? [...rest, flag] : rest }).eq("id", id);
+  const book = STEP_TRIAL_BOOK[course];
+  if (on && book) {
+    const { data: r } = await supabase.from("resources").select("id").eq("file_path", book).maybeSingle();
+    if (r) await supabase.from("resource_access").upsert({ resource_id: r.id, student_id: id });
+  }
   revalidatePath(`/teacher/students/${id}`);
 }
 
