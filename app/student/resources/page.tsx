@@ -25,7 +25,7 @@ export default async function ResourcesPage({
   const { data } = await supabase
     .from("resources")
     .select(
-      "id, title, description, size_bytes, cover_path, link_url, price, list_price, required_course, preview_count",
+      "id, title, description, size_bytes, cover_path, link_url, price, list_price, required_course, preview_count, file_path",
     )
     .eq("is_published", true)
     .order("sort_order")
@@ -39,11 +39,13 @@ export default async function ResourcesPage({
   // 수강생 한정 자료는 그 과정을 듣는 학생에게만 보인다
   const visible = (data ?? []).filter(
     (r) =>
-      !r.required_course ||
+      // 체험판 교재(trial-…)는 선생님이 열어 준 학생에게만 (수강생에게는 본 교재가 있으니 안 보임)
+      (r.file_path?.startsWith("trial-") ? owned.has(r.id) : true) &&
+      (!r.required_course ||
       canGetCourseBook(student, r.required_course) ||
       owned.has(r.id) ||
       // 수강 전인 학생에게는 미리보기로 보여준다 (파일은 못 받음)
-      (isProspect(student) && (r.preview_count ?? 0) > 0),
+      (isProspect(student) && (r.preview_count ?? 0) > 0)),
   );
   const locked = (r: { id: string; required_course: string | null }) =>
     Boolean(r.required_course) && !canGetCourseBook(student, r.required_course!) && !owned.has(r.id);
