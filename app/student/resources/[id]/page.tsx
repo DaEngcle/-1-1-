@@ -7,14 +7,19 @@ import { discountRate, manwon } from "@/lib/classroom/price";
 import { COURSE_APPLY_LINKS, COURSE_APPLY_PLAN_NAMES, canGetCourseBook, isProspect, upgradePlanFor } from "@/lib/classroom/plans";
 import { SubmitButton } from "@/app/_ui/submit-button";
 import { requestPurchase } from "../actions";
+import { BuyButton } from "./buy-button";
+import { isResourcePayReady } from "@/lib/classroom/resource-pay";
 
 /** 유료 전자책 상세: 미리보기 + 구매 신청 */
 export default async function ResourceDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ paid?: string; payerror?: string }>;
 }) {
   const { id } = await params;
+  const { paid, payerror } = await searchParams;
   const student = await requireStudent();
   const supabase = createServerSupabaseClient();
   const { data: r } = await supabase
@@ -83,6 +88,8 @@ export default async function ResourceDetailPage({
     >
       ⬇ 전자책 받기
     </a>
+  ) : isResourcePayReady() ? (
+    <BuyButton id={r.id} label={`💳 ${manwon(r.price!)} 결제하고 바로 받기`} />
   ) : request ? (
     <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">
       ✅ 구매 신청 완료! 선생님이 카톡으로 결제 안내를 보내드려요. 결제가
@@ -102,6 +109,14 @@ export default async function ResourceDetailPage({
       <Link href="/student/resources" className="text-xs text-zinc-500">
         ← 자료실
       </Link>
+      {paid && owned && (
+        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">
+          🎉 결제가 끝났어요! 아래 버튼으로 바로 받으세요. 내 자료실에도 계속 있어요.
+        </p>
+      )}
+      {payerror && !owned && (
+        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{payerror.slice(0, 120)}</p>
+      )}
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row">
         {cover && (
           // eslint-disable-next-line @next/next/no-img-element -- 공개 표지
