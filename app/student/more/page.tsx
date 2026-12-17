@@ -18,6 +18,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { href: "/student/voca", icon: "cards", title: "문장·표현", sub: "표현을 문장째로 외우기 · 동사 3단변화" },
       { href: "/student/talk", icon: "talk", title: "AI 면접", sub: "면접관 캐릭터와 말로 면접 보기" },
       { href: "/student/grammar", icon: "book", title: "기초 문법", sub: "다니엘 쌤 강의 + 개념·예문·문제" },
+      { href: "/student/diary", icon: "book", title: "영어 일기", sub: "하루 한 편 쓰면 AI가 바로 첨삭" },
       { href: "/student/news", icon: "news", title: "뉴스로 배우는 영어", sub: "매일 호주 뉴스로 · 핵심 표현 5개 + 퀴즈" },
       { href: "/student/pronunciation", icon: "sound", title: "발음 가이드", sub: "th·r·l·f·v 입모양부터" },
       { href: "/student/level-test", icon: "chart", title: "레벨테스트", sub: "내 영어 레벨 확인·수료 때 다시 보기" },
