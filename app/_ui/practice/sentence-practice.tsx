@@ -3,7 +3,7 @@
 import { usePref } from "@/app/_ui/prefs";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WordResult } from "@/lib/classroom/azure-speech";
 import { findTipsForSentence } from "@/lib/classroom/pronunciation-tips";
 import { buildDetailedFeedback } from "@/lib/classroom/detailed-feedback";
@@ -174,9 +174,22 @@ function ResultView({ result, onPlayWord }: { result: PracticeResult; onPlayWord
  * 카톡 안 브라우저처럼 음성 인식이 없는 곳에선 안내만 보여 준다.
  */
 function FreePractice({ sentence, onBeforeListen }: { sentence: string; onBeforeListen: () => void }) {
-  const { supported, listening, error, listen, stop } = useSpeechRecognition("en-US");
+  const { supported, listening, error, errorCode, listen, stop } = useSpeechRecognition("en-US");
   const [last, setLast] = useState<{ heard: string; score: number; missing: string[] } | null>(null);
   const [tries, setTries] = useState(0);
+  const practiceRec = usePracticeRecording();
+
+  // 음성 인식이 끝나면 같이 켠 녹음도 끝낸다
+  useEffect(() => {
+    if (!listening) practiceRec.finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listening]);
+
+  // 녹음과 음성 인식을 같이 못 쓰는 폰이면(마이크를 한쪽만 잡음) 다음부터는 음성 인식만 한다
+  useEffect(() => {
+    if (errorCode === "audio-capture" && practiceRec.triedTogether()) practiceRec.disableOnThisDevice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorCode]);
 
   if (supported === null) return null;
   if (supported === false) {
@@ -190,11 +203,13 @@ function FreePractice({ sentence, onBeforeListen }: { sentence: string; onBefore
   function start() {
     onBeforeListen();
     setLast(null);
-    listen((alts) => {
+    const started = listen((alts) => {
       const best = alts.map((h) => ({ heard: h, ...compareSpoken(sentence, h) })).sort((x, y) => y.score - x.score)[0];
       setTries((n) => n + 1);
       setLast(best ?? { heard: "", score: 0, missing: [] });
     });
+    // 음성 인식은 '누른 그 순간'에 켜야 해서 먼저 켜고, 녹음은 켜졌을 때만 그 뒤에 붙인다
+    if (started) practiceRec.begin();
   }
 
   return (
@@ -225,9 +240,116 @@ function FreePractice({ sentence, onBeforeListen }: { sentence: string; onBefore
           )}
         </div>
       )}
+      {practiceRec.url && !listening && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-zinc-600">🎧 내 목소리</span>
+          <audio src={practiceRec.url} controls className="h-9 max-w-full" />
+        </div>
+      )}
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   );
+}
+
+const PRACTICE_REC_OFF_KEY = "dingle:practiceRecOff";
+
+/**
+ * '먼저 연습해 보기' 하는 동안 목소리를 같이 녹음해서 바로 들어 볼 수 있게 한다.
+ * 저장·제출은 하지 않는다 (이 화면에서만 듣고 사라짐).
+ * 마이크를 음성 인식과 같이 못 쓰는 폰이면 조용히 건너뛴다.
+ */
+function usePracticeRecording() {
+  const [url, setUrl] = useState<string | null>(null);
+  const recRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const triedRef = useRef(false);
+  /** 지금 녹음이 필요한지 (마이크가 늦게 켜졌는데 이미 끝났으면 바로 끈다) */
+  const wantedRef = useRef(false);
+  const urlRef = useRef<string | null>(null);
+
+  function setNewUrl(next: string | null) {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = next;
+    setUrl(next);
+  }
+
+  function releaseStream() {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }
+
+  useEffect(
+    () => () => {
+      if (recRef.current && recRef.current.state !== "inactive") {
+        recRef.current.ondataavailable = null;
+        recRef.current.onstop = null;
+        recRef.current.stop();
+      }
+      releaseStream();
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    },
+    [],
+  );
+
+  function disabled() {
+    try {
+      return localStorage.getItem(PRACTICE_REC_OFF_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function begin() {
+    setNewUrl(null);
+    triedRef.current = false;
+    if (disabled() || typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    triedRef.current = true;
+    wantedRef.current = true;
+    void navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((stream) => {
+        if (!wantedRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const rec = new MediaRecorder(stream);
+        chunksRef.current = [];
+        rec.ondataavailable = (e) => {
+          if (e.data.size > 0) chunksRef.current.push(e.data);
+        };
+        rec.onstop = () => {
+          releaseStream();
+          const chunks = chunksRef.current;
+          chunksRef.current = [];
+          if (chunks.length === 0) return;
+          const blob = new Blob(chunks, { type: rec.mimeType || chunks[0].type || "audio/mp4" });
+          if (blob.size > 1000) setNewUrl(URL.createObjectURL(blob));
+        };
+        recRef.current = rec;
+        rec.start();
+      })
+      .catch(() => {
+        releaseStream();
+      });
+  }
+
+  function finish() {
+    wantedRef.current = false;
+    const rec = recRef.current;
+    if (rec && rec.state !== "inactive") rec.stop();
+    else releaseStream();
+    recRef.current = null;
+  }
+
+  function disableOnThisDevice() {
+    try {
+      localStorage.setItem(PRACTICE_REC_OFF_KEY, "1");
+    } catch {}
+  }
+
+  return { url, begin, finish, triedTogether: () => triedRef.current, disableOnThisDevice };
 }
 
 export function SentencePractice({
@@ -246,6 +368,8 @@ export function SentencePractice({
   initialResult: PracticeResult | null;
 }) {
   const { play, stop, playingKey, loop, setLoop } = useTts();
+  // 'A 대사' 같은 화자 표시는 학생에게 필요 없어서 안 보인다 (데이터는 그대로)
+  const shownNote = note && !/^[A-Z]\s*대사$/.test(note.trim()) ? note : null;
   // 처음엔 설정값(해석 항상 보기)을 따르고, 누르면 그 문장만 바뀐다
   const showKoPref = usePref("showTranslation");
   const [toggledKo, setShowTranslation] = useState<boolean | null>(null);
@@ -356,7 +480,7 @@ export function SentencePractice({
         <button
           type="button"
           onClick={() => setShowTranslation(!showTranslation)}
-          disabled={!translation && !note}
+          disabled={!translation && !shownNote}
           className={`${tool} ${showTranslation ? "border-brand-400 bg-brand-50 text-brand-700" : "border-zinc-300 bg-white"}`}
         >
           {showTranslation ? "해석 닫기" : "해석"}
@@ -366,7 +490,7 @@ export function SentencePractice({
       {showTranslation && (
         <div className="rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">
           {translation && <p>{translation}</p>}
-          {note && <p className="mt-1 text-zinc-500">{note}</p>}
+          {shownNote && <p className="mt-1 text-zinc-500">{shownNote}</p>}
         </div>
       )}
 

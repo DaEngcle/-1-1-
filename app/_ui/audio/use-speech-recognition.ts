@@ -41,15 +41,18 @@ export function useSpeechRecognition(lang = "en-AU") {
   const supported = useSyncExternalStore(noop, () => engine() !== null, () => null);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 마지막 오류 종류 (no-speech, audio-capture 등) */
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const rec = useRef<Recognition | null>(null);
 
   useEffect(() => () => rec.current?.abort(), []);
 
   const listen = useCallback(
-    (onResult: (alternatives: string[]) => void) => {
+    (onResult: (alternatives: string[]) => void): boolean => {
       const Engine = engine();
-      if (!Engine) return;
+      if (!Engine) return false;
       setError(null);
+      setErrorCode(null);
       rec.current?.abort();
       const r = new Engine();
       r.lang = lang;
@@ -57,6 +60,7 @@ export function useSpeechRecognition(lang = "en-AU") {
       r.maxAlternatives = 3;
       r.onresult = (e) => onResult(Array.from(e.results[0] ?? []).map((a) => a.transcript));
       r.onerror = (e) => {
+        if (e.error !== "aborted") setErrorCode(e.error);
         if (e.error !== "aborted") setError(ERRORS[e.error] ?? "지금은 앱이 듣지 못해요. 소리 내어 말해 본 뒤 정답을 확인해 보세요.");
       };
       r.onend = () => setListening(false);
@@ -64,8 +68,10 @@ export function useSpeechRecognition(lang = "en-AU") {
       try {
         r.start();
         setListening(true);
+        return true;
       } catch {
         setError("잠깐 뒤에 다시 눌러 주세요.");
+        return false;
       }
     },
     [lang],
@@ -77,5 +83,5 @@ export function useSpeechRecognition(lang = "en-AU") {
     setListening(false);
   }, []);
 
-  return { supported, listening, error, listen, stop, abort };
+  return { supported, listening, error, errorCode, listen, stop, abort };
 }
