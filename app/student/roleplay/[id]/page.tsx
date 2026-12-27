@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PracticeVoice } from "@/app/_ui/audio/tts-voice";
 import { requireStudent } from "@/lib/classroom/dal";
 import { lessonHref, roleplay } from "@/lib/classroom/roleplays";
 import { FREE_ROLEPLAYS_PER_DAY, roleplayQuota } from "@/lib/classroom/roleplay-data";
@@ -26,5 +27,9 @@ export default async function RoleplayPage({ params }: { params: Promise<{ id: s
       </section>
     );
   }
-  return <RoleplayPlayer scenario={r} backHref={back} />;
+  return (
+    <PracticeVoice>
+      <RoleplayPlayer scenario={r} backHref={back} />
+    </PracticeVoice>
+  );
 }

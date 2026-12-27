@@ -39,13 +39,21 @@ export function ListeningDrill({ items, deck, nextHref, nextLabel }: { items: Le
   const [wrong, setWrong] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const [, startTransition] = useTransition();
-  const { play, stop } = useTts();
+  const { play, stop, preload } = useTts();
   const started = useRef(false);
   const x = order[i];
+  const nextUp = order[i + 1];
   const choices = useMemo(
     () => (x ? shuffle([x.example_ko, ...shuffle(items.filter((o) => o.example !== x.example)).slice(0, 2).map((o) => o.example_ko)]) : []),
     [x, items],
   );
+
+  // 누르면 바로 소리가 나게 이번 문장(보통·천천히)과 다음 문장을 미리 받아 둔다
+  useEffect(() => {
+    preload(x?.example);
+    preload(nextUp?.example);
+    preload(x?.example, "slow");
+  }, [x, nextUp, preload]);
 
   // 두 번째 문제부터는 자동으로 들려준다 (첫 문제는 버튼을 눌러야 소리가 나는 폰이 있다)
   useEffect(() => {

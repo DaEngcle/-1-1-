@@ -35,10 +35,18 @@ export function QuickAnswerDrill({ turns, who, deck, nextHref }: { turns: Rolepl
   const [begun, setBegun] = useState(false);
   const [done, setDone] = useState(false);
   const [, startTransition] = useTransition();
-  const { play, stop } = useTts();
+  const { play, stop, preload } = useTts();
   const token = useRef(0);
   const ti = order[i];
   const turn = turns[ti];
+  const nextLine = turns[order[i + 1]]?.line;
+
+  // 상대 말이 바로 나오게 이번 말·모범 답·다음 말을 미리 받아 둔다 (시작 버튼을 누르기 전부터)
+  useEffect(() => {
+    preload(turn.line);
+    preload(nextLine);
+    preload(turn.model);
+  }, [turn, nextLine, preload]);
 
   // 상대 말이 끝나면 초시계 시작 (다시 듣기로는 초시계가 다시 시작되지 않는다)
   async function ask() {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PracticeVoice } from "@/app/_ui/audio/tts-voice";
 import { requireStudent } from "@/lib/classroom/dal";
 import { jobSteps, lessonHref, listenDeck, quickDeck, roleplay, roleplaysFor, type RoleplayJob } from "@/lib/classroom/roleplays";
 import { getLessonProgress } from "@/lib/classroom/lesson-progress";
@@ -35,13 +36,15 @@ export default async function LessonPage({
           ← {r.emoji} {r.title}
         </Link>
         <h1 className="text-xl font-extrabold text-zinc-900">{part === "listen" ? "🎧 리스닝 연습" : part === "phrase" ? "✍️ 표현 연습" : "⚡ 3초 대답"}</h1>
-        {part === "listen" ? (
-          <ListeningDrill items={r.lines} deck={listenDeck(r.id)} nextHref={`${here}?part=phrase`} nextLabel="표현 연습으로" />
-        ) : part === "phrase" ? (
-          <LessonPhrase items={r.lines} deckId={`ex-${r.job}`} setId={r.n} nextHref={`${here}?part=quick`} />
-        ) : (
-          <QuickAnswerDrill turns={r.turns} who={r.who} deck={quickDeck(r.id)} nextHref={`/student/roleplay/${r.id}`} />
-        )}
+        <PracticeVoice>
+          {part === "listen" ? (
+            <ListeningDrill items={r.lines} deck={listenDeck(r.id)} nextHref={`${here}?part=phrase`} nextLabel="표현 연습으로" />
+          ) : part === "phrase" ? (
+            <LessonPhrase items={r.lines} deckId={`ex-${r.job}`} setId={r.n} nextHref={`${here}?part=quick`} />
+          ) : (
+            <QuickAnswerDrill turns={r.turns} who={r.who} deck={quickDeck(r.id)} nextHref={`/student/roleplay/${r.id}`} />
+          )}
+        </PracticeVoice>
       </>
     );
   }

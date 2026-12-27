@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { TtsVoiceContext } from "./tts-voice";
 
 export type Speed = "normal" | "slow";
 
@@ -23,6 +24,7 @@ function reuseAudio(el: HTMLAudioElement | null, src: string) {
  * 서버 TTS를 쓸 수 없으면 브라우저 내장 음성(speechSynthesis)으로 대체한다.
  */
 export function useTts() {
+  const defaultVoice = useContext(TtsVoiceContext);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const cacheRef = useRef(new Map<string, string>());
   const serverAvailable = useRef(true);
@@ -79,7 +81,7 @@ export function useTts() {
   );
 
   /** 서버 음성을 받아 캐시에 넣는다 (같은 문장은 한 번만 요청) */
-  const load = useCallback(async (text: string, speed: Speed, voice = "a") => {
+  const load = useCallback(async (text: string, speed: Speed, voice: string) => {
     const cacheKey = `${voice}:${speed}:${text}`;
     const cached = cacheRef.current.get(cacheKey);
     if (cached) return cached;
@@ -107,15 +109,15 @@ export function useTts() {
 
   /** 미리 받아두기 (문제가 뜰 때 정답 문장을 준비) */
   const preload = useCallback(
-    (text: string | undefined, speed: Speed = "normal", voice = "a") => {
+    (text: string | undefined, speed: Speed = "normal", voice = defaultVoice) => {
       if (text && serverAvailable.current) void load(text, speed, voice);
     },
-    [load],
+    [load, defaultVoice],
   );
 
   const play = useCallback(
     /** 재생. 끝까지 들렸으면 true, 재생이 막혔거나 중간에 멈추면 false */
-    async (text: string, speed: Speed = "normal", key = `${speed}:${text}`, voice = "a"): Promise<boolean> => {
+    async (text: string, speed: Speed = "normal", key = `${speed}:${text}`, voice = defaultVoice): Promise<boolean> => {
       stop();
       const id = playIdRef.current;
       if (serverAvailable.current) {
@@ -153,7 +155,7 @@ export function useTts() {
       if (id !== playIdRef.current) return false;
       return speakWithBrowser(text, speed, key);
     },
-    [speakWithBrowser, stop, load],
+    [speakWithBrowser, stop, load, defaultVoice],
   );
 
   /** 버튼을 누른 순간 불러서 소리 재생을 풀어 둔다 (이후 자동 재생이 막히지 않게) */

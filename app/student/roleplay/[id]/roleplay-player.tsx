@@ -25,7 +25,7 @@ function ModelHint({ turn }: { turn: RoleplayTurn }) {
 
 /** 상황극 진행: 상대 말(먼저 듣기, 자막은 눌러야) → 미션 → 내 답(음성·텍스트) → 별 + 모범 답 → 다음 상대 말 */
 export function RoleplayPlayer({ scenario: r, backHref }: { scenario: Roleplay; backHref: string }) {
-  const { play, unlock } = useTts();
+  const { play, unlock, preload } = useTts();
   const sr = useSpeechRecognition("en-AU");
   const [mode, setMode] = useState<AnswerMode>("voice");
   const [answers, setAnswers] = useState<(Answer | null)[]>(() => r.turns.map(() => null));
@@ -60,6 +60,11 @@ export function RoleplayPlayer({ scenario: r, backHref }: { scenario: Roleplay; 
     spoken.current.add(reached);
     void play(r.turns[reached].line);
   }, [reached, play, r.turns]);
+
+  // 답하는 동안 다음 상대 말을 미리 받아 둔다
+  useEffect(() => {
+    preload(r.turns[reached + 1]?.line ?? r.outro.line);
+  }, [reached, preload, r]);
 
   function submit(text: string) {
     const turn = r.turns[active];
