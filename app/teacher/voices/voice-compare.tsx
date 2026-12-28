@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { cardClass, inputClass } from "@/app/_ui/styles";
 
 const VOICES = [
-  { id: "a", name: "Freya", note: "쉐도잉 기본 · 호주 여성", now: true },
+  { id: "a", name: "Freya", note: "문법·발음 가이드·일기 · 호주 여성", now: true },
   { id: "b", name: "Andrew (호주 억양)", note: "쉐도잉 기본 · 남성", now: true },
-  { id: "ava_au", name: "Ava (호주 억양)", note: "AI 면접 Mia" },
+  { id: "ava_au", name: "Ava (호주 억양)", note: "쉐도잉·단어·상황 연습·뉴스 · AI 면접 Mia", now: true },
   { id: "andrew_au", name: "Andrew (호주 억양)", note: "AI 면접 Marco" },
   { id: "emma_au", name: "Emma (호주 억양)", note: "AI 면접 Sophie" },
   { id: "brian_au", name: "Brian (호주 억양)", note: "AI 면접 Gaz" },

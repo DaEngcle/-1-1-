@@ -16,6 +16,7 @@ import { VideoEmbed } from "@/app/_ui/video-embed";
 import { TrackedVideo } from "@/app/_ui/tracked-video";
 import { LessonAudioPlayer } from "@/app/_ui/lesson-audio-player";
 import { youTubeVideoId } from "@/lib/classroom/youtube";
+import { PracticeVoice } from "@/app/_ui/audio/tts-voice";
 import { SentencePractice, type PracticeResult } from "@/app/_ui/practice/sentence-practice";
 import type { WordResult } from "@/lib/classroom/azure-speech";
 
@@ -232,17 +233,19 @@ export default async function StudentLessonPage({
         {items.length === 0 && (
           <p className="text-sm text-zinc-500">아직 등록된 문장이 없어요.</p>
         )}
-        {items.map((item, i) => (
-          <SentencePractice
-            key={item.id}
-            itemId={item.id}
-            index={i + 1}
-            sentence={item.sentence}
-            translation={item.translation}
-            note={item.note}
-            initialResult={latest.get(item.id) ?? null}
-          />
-        ))}
+        <PracticeVoice>
+          {items.map((item, i) => (
+            <SentencePractice
+              key={item.id}
+              itemId={item.id}
+              index={i + 1}
+              sentence={item.sentence}
+              translation={item.translation}
+              note={item.note}
+              initialResult={latest.get(item.id) ?? null}
+            />
+          ))}
+        </PracticeVoice>
       </section>
 
       <nav className="flex justify-between text-sm">
