@@ -20,6 +20,9 @@ import { kstDate } from "@/lib/classroom/stats";
 
 export type LoginState = { error: string } | undefined;
 
+/** DB를 못 읽은 것을 '비밀번호가 틀렸다'로 잘못 안내하지 않는다 */
+const UNAVAILABLE = "지금 앱에 잠시 문제가 있어요. 비밀번호 문제가 아니니 조금 뒤에 다시 시도해주세요.";
+
 function blockedMessage(waitMinutes: number) {
   return `로그인 시도가 너무 많아요. ${waitMinutes}분 뒤에 다시 시도해주세요.`;
 }
@@ -37,12 +40,16 @@ export async function studentLogin(
   if (waitMinutes > 0) return { error: blockedMessage(waitMinutes) };
 
   const supabase = createServerSupabaseClient();
-  const { data: student } = await supabase
+  const { data: student, error } = await supabase
     .from("students")
     .select("id, is_active, session_version, approval, access_until")
     .eq("login_code_hash", hashLoginCode(code))
     .maybeSingle();
 
+  if (error) {
+    console.error("로그인 학생 조회 실패:", error.message);
+    return { error: UNAVAILABLE };
+  }
   if (!student) {
     await recordLoginFailure(key);
     return { error: "코드가 올바르지 않아요. 다시 확인해주세요." };
@@ -79,11 +86,15 @@ export async function phoneLogin(_prev: LoginState, formData: FormData): Promise
   if (waitMinutes > 0) return { error: blockedMessage(waitMinutes) };
 
   const supabase = createServerSupabaseClient();
-  const { data: student } = await supabase
+  const { data: student, error } = await supabase
     .from("students")
     .select("id, is_active, approval, access_until, session_version, password_hash")
     .eq("phone", phone)
     .maybeSingle();
+  if (error) {
+    console.error("로그인 학생 조회 실패:", error.message);
+    return { error: UNAVAILABLE };
+  }
   if (!student || !(await verifyPassword(password, student.password_hash))) {
     await recordLoginFailure(key);
     return { error: "전화번호 또는 비밀번호가 올바르지 않아요." };

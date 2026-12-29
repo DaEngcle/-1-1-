@@ -24,7 +24,7 @@ export const requireTeacher = cache(async () => {
   }
 });
 
-export type StudentDenial = "expired" | "inactive" | "pending" | "plan-ended";
+export type StudentDenial = "expired" | "unavailable" | "inactive" | "pending" | "plan-ended";
 
 /**
  * 학생 세션 확인 + 학생 정보와 볼 수 있는 과정. 거부 사유가 있으면 { denied }.
@@ -40,7 +40,10 @@ export const checkStudent = cache(async () => {
     .eq("id", session.studentId)
     .maybeSingle();
   // DB 오류(예: 새 칸이 아직 없음)를 '로그인 만료'로 착각하지 않도록 기록
-  if (error) console.error("학생 정보 조회 실패:", error.message);
+  if (error) {
+    console.error("학생 정보 조회 실패:", error.message);
+    return { denied: "unavailable" as StudentDenial };
+  }
 
   if (!student || student.session_version !== session.v) return { denied: "expired" as StudentDenial };
   if (!student.is_active || student.approval === "rejected") return { denied: "inactive" as StudentDenial };

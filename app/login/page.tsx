@@ -6,6 +6,7 @@ import { PhoneLoginForm, StudentLoginForm, TeacherLoginForm } from "./login-form
 
 const ERRORS: Record<string, string> = {
   expired: "로그인이 만료됐어요. 다시 로그인해주세요.",
+  unavailable: "지금 앱에 잠시 문제가 있어요. 조금 뒤에 다시 열어주세요.",
   inactive: "이용이 중지된 계정이에요. 선생님께 문의해주세요.",
   pending: "거의 다 됐어요! 수강 확인이 끝나면 바로 열어드릴게요 😊",
   "plan-ended": "수강 기간이 끝났어요. 연장은 선생님께 문의해주세요.",
