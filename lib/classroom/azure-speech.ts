@@ -1,4 +1,5 @@
 import "server-only";
+import { spellOutTimes } from "./spoken-time";
 
 export const TTS_VOICE = "en-AU-FreyaNeural";
 // 쉐도잉·대화 듣기용 두 목소리 (A: 여성, B: 남성). 예전엔 Natasha·William (AI 같다는 의견이 있어 바꿈)
@@ -252,7 +253,7 @@ export async function assessPronunciation(
 
   const params = Buffer.from(
     JSON.stringify({
-      ReferenceText: referenceText,
+      ReferenceText: spellOutTimes(referenceText),
       GradingSystem: "HundredMark",
       Granularity: "Phoneme",
       Dimension: "Comprehensive",
