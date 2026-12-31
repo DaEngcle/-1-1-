@@ -5,14 +5,24 @@ export const DIARY_MAX_CHARS = 1000;
 export const DIARY_POINTS = 30;
 
 export type DiaryAccess =
-  | { kind: "daily" } // 수강생·멤버십: 하루 1편
+  | { kind: "daily"; pass?: DiaryPass } // 수강생·멤버십, 또는 챌린지 기간: 하루 1편
   | { kind: "weekly" } // 무료 체험: 7일에 1편
-  | { kind: "locked" }; // 무료회원
+  | { kind: "locked"; upcoming?: DiaryPass }; // 무료회원 (upcoming: 곧 시작하는 챌린지)
 
-export function diaryAccess(student: { courses: readonly string[]; member: boolean; isTrial: boolean }): DiaryAccess {
+/** 일기만 열어주는 기간 권한 (ALIVE 챌린지). 시작일·종료일 포함, 한국 날짜 */
+export type DiaryPass = { label: string; starts_on: string; ends_on: string };
+
+export function diaryAccess(
+  student: { courses: readonly string[]; member: boolean; isTrial: boolean },
+  passes: readonly DiaryPass[],
+  today: string,
+): DiaryAccess {
+  // 체험(주 1편)보다 챌린지(하루 1편)가 먼저
+  const pass = passes.find((p) => p.starts_on <= today && today <= p.ends_on);
+  if (pass) return { kind: "daily", pass };
   if (student.isTrial) return { kind: "weekly" };
   if (student.courses.length > 0 || student.member) return { kind: "daily" };
-  return { kind: "locked" };
+  return { kind: "locked", upcoming: passes.find((p) => p.starts_on > today) };
 }
 
 export type DiaryFeedback = {

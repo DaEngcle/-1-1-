@@ -2,8 +2,8 @@ import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { requireStudent } from "@/lib/classroom/dal";
 import { cardClass } from "@/app/_ui/styles";
-import { diaryAccess, isDiaryFeedback } from "@/lib/classroom/diary";
-import { nextDiaryDay } from "@/lib/classroom/diary-db";
+import { isDiaryFeedback } from "@/lib/classroom/diary";
+import { getDiaryAccess, nextDiaryDay } from "@/lib/classroom/diary-db";
 import { DiaryForm } from "./diary-form";
 import { DiaryFeedbackView, RetryFeedback } from "./diary-feedback";
 
@@ -23,7 +23,7 @@ function dayLabel(day: string) {
 
 export default async function DiaryPage() {
   const student = await requireStudent();
-  const access = diaryAccess(student);
+  const access = await getDiaryAccess(student);
   const supabase = createServerSupabaseClient();
   const [{ data }, next] = await Promise.all([
     supabase
@@ -46,7 +46,12 @@ export default async function DiaryPage() {
       </div>
 
       <section className={cardClass}>
-        {access.kind === "locked" ? (
+        {access.kind === "locked" && access.upcoming ? (
+          <p className="text-sm text-zinc-700">
+            🔥 <b>{access.upcoming.label}</b> 신청이 확인됐어요. <b>{dayLabel(access.upcoming.starts_on)}</b>부터{" "}
+            {dayLabel(access.upcoming.ends_on)}까지 여기서 하루 한 편씩 쓸 수 있어요.
+          </p>
+        ) : access.kind === "locked" ? (
           <div className="flex flex-col gap-2 text-sm text-zinc-700">
             <p>영어 일기 첨삭은 수강생·멤버십 회원이 쓸 수 있어요.</p>
             <Link href="/student/membership" className="self-start rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white">
@@ -66,7 +71,7 @@ export default async function DiaryPage() {
         ) : (
           <>
             <h2 className="mb-2 text-sm font-bold text-zinc-800">
-              오늘의 일기 <span className="font-normal text-zinc-500">· {access.kind === "weekly" ? "체험 기간: 일주일에 1편" : "하루 1편"}</span>
+              오늘의 일기 <span className="font-normal text-zinc-500">· {access.kind === "weekly" ? "체험 기간: 일주일에 1편" : access.pass ? `하루 1편 · ${access.pass.label} (${dayLabel(access.pass.ends_on)}까지)` : "하루 1편"}</span>
             </h2>
             <DiaryForm />
           </>

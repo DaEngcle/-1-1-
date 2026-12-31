@@ -5,9 +5,9 @@ import { createServerSupabaseClient } from "@/lib/supabase";
 import { requireStudent } from "@/lib/classroom/dal";
 import { kstDate } from "@/lib/classroom/stats";
 import { addVocaPlay } from "@/lib/classroom/engagement";
-import { DIARY_MAX_CHARS, DIARY_POINTS, diaryAccess } from "@/lib/classroom/diary";
+import { DIARY_MAX_CHARS, DIARY_POINTS } from "@/lib/classroom/diary";
 import { generateDiaryFeedback } from "@/lib/classroom/diary-ai";
-import { nextDiaryDay } from "@/lib/classroom/diary-db";
+import { getDiaryAccess, nextDiaryDay } from "@/lib/classroom/diary-db";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -24,7 +24,7 @@ async function runFeedback(diaryId: string, content: string) {
 /** 일기 제출 → 바로 AI 첨삭 */
 export async function submitDiary(raw: string): Promise<Result> {
   const student = await requireStudent();
-  const access = diaryAccess(student);
+  const access = await getDiaryAccess(student);
   if (access.kind === "locked") return { ok: false, error: "영어 일기는 수강생·멤버십 회원이 쓸 수 있어요." };
   const content = raw.normalize("NFC").replace(/\r\n/g, "\n").trim();
   if (content.length < 10) return { ok: false, error: "조금 더 써 주세요. 한두 문장이라도 괜찮아요." };
