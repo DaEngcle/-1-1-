@@ -44,7 +44,9 @@ import { LeagueCard } from "@/app/_ui/league";
 import { getTests } from "@/lib/classroom/level-test-data";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { LevelCard } from "@/app/_ui/level-card";
-import { Badges, Missions, StudyCalendar } from "@/app/_ui/engagement";
+import { Badges, StudyCalendar } from "@/app/_ui/engagement";
+import { Missions } from "@/app/_ui/missions";
+import { getTodayMissions } from "@/lib/classroom/mission-data";
 import { getHomeCourseState } from "@/lib/classroom/course-data";
 import { catStage } from "@/lib/classroom/cat-stage-data";
 import { CatEvolution } from "@/app/_ui/cat-evolution";
@@ -88,7 +90,7 @@ function ProgressBar({ percent }: { percent: number }) {
 export default async function StudentHomePage({ searchParams }: { searchParams: Promise<{ guide?: string }> }) {
   const student = await requireStudent();
   const { guide } = await searchParams;
-  const [stats, progressMap, engagement, ranking, tests, { data: latestNews }, weekShadow, courseState, cat] = await Promise.all([
+  const [stats, progressMap, engagement, ranking, tests, { data: latestNews }, weekShadow, courseState, cat, missions] = await Promise.all([
     getStudentStats(student.id),
     getCourseProgress([student.id]),
     getEngagement(student.id),
@@ -105,6 +107,7 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
     weekShadowingCount(student.id),
     getHomeCourseState(student.id),
     catStage(student.id),
+    getTodayMissions(student),
   ]);
   const courseReady = courseState.hasCourse;
   // 처음 온 학생(코스 없음 · 안내 안 봄)에게만, 또는 더보기 '앱 사용법 다시 보기'로 왔을 때
@@ -120,8 +123,8 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
     nickname ?? student.name,
     engagement.streak,
     engagement.bestStreak,
-    engagement.missions.filter((m) => m.done).length,
-    engagement.missions.length,
+    missions.filter((m) => m.done).length,
+    missions.length,
   );
 
   return (
@@ -199,8 +202,8 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
             </Link>
           )}
           <span className="rounded-full bg-white/15 px-3 py-1">
-            🎯 오늘 미션 {engagement.missions.filter((m) => m.done).length}/
-            {engagement.missions.length}
+            🎯 오늘 미션 {missions.filter((m) => m.done).length}/
+            {missions.length}
           </span>
         </div>
         {engagement.nextLesson && (
@@ -320,7 +323,7 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Missions missions={engagement.missions} />
+        <Missions missions={missions} />
         <LeagueCard rows={ranking} meId={student.id} meStage={cat.stage} />
       </div>
 

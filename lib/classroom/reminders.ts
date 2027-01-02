@@ -91,6 +91,8 @@ export async function sendDailyReminders() {
       if (n) paused++;
       continue;
     }
+    // 오늘 미션 알림을 이미 받은 학생에게는 저녁 알림을 또 보내지 않는다 ('잠시 쉴게요'는 위에서 그대로 보낸다)
+    if (myLogs.some((l) => String(l.kind).startsWith("mission:") && kstDate(l.sent_at) === today)) continue;
     // 고양이 이름이 있으면 고양이가 보내는 것처럼
     const catName = st.cat_name as string | null;
     const title = catName ? `${catName}: ${msg.title}` : msg.title;

@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase";
 import { requireStudent } from "@/lib/classroom/dal";
 import { cardClass } from "@/app/_ui/styles";
 import type { NewsLesson } from "@/lib/classroom/news";
-import { ExpressionList, NewsQuiz, NewsSummary } from "./news-study";
+import { ExpressionList, NewsCompare, NewsQuiz, NewsSummary } from "./news-study";
 
 export default async function NewsDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireStudent();
@@ -43,7 +43,7 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ id:
 
       <section className={`${cardClass} flex flex-col gap-2`}>
         <h2 className="font-bold text-zinc-900">① 쉬운 영어로 읽기</h2>
-        <NewsSummary en={n.summary_en} ko={n.summary_ko} />
+        <NewsSummary en={n.summary_en} ko={n.summary_ko} chunks={n.chunks} />
       </section>
 
       <section className={`${cardClass} flex flex-col gap-2`}>
@@ -58,6 +58,11 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ id:
           <NewsQuiz newsId={n.id} quiz={n.quiz} />
         </section>
       )}
+
+      <section className={`${cardClass} flex flex-col gap-2`}>
+        <h2 className="font-bold text-zinc-900">{n.quiz.length > 0 ? "④" : "③"} 내 목소리로 읽고 비교하기</h2>
+        <NewsCompare text={n.summary_en} />
+      </section>
 
       <p className="text-center text-xs text-zinc-400">
         요약은 다잉클이 학습용으로 쉽게 다시 쓴 글이에요. 기사 전체는 {n.source_name}에서 읽을 수 있어요.

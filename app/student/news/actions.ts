@@ -10,6 +10,7 @@ export async function markNewsRead(newsId: string, score: number) {
   const supabase = createServerSupabaseClient();
   await supabase
     .from("news_reads")
-    .upsert({ news_id: newsId, student_id: student.id, quiz_score: Math.max(0, Math.min(100, Math.round(score))) });
+    .upsert({ news_id: newsId, student_id: student.id, quiz_score: Math.max(0, Math.min(100, Math.round(score))), created_at: new Date().toISOString() });
   revalidatePath("/student/news");
+  revalidatePath("/student");
 }

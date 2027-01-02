@@ -177,19 +177,21 @@ export interface LessonProgressRow {
   /** 영상 시청률 (영상 없는 레슨은 null) */
   videoPercent: number | null;
   videoCompleted: boolean;
+  completedAt: string | null;
+  lastViewedAt: string | null;
   sentences: number;
   submitted: number;
 }
 
 /** 한 학생의 레슨별 진도 (공개 레슨 순서대로) */
-export async function getLessonProgress(studentId: string): Promise<LessonProgressRow[]> {
+export const getLessonProgress = cache(async (studentId: string): Promise<LessonProgressRow[]> => {
   const supabase = createServerSupabaseClient();
   const [{ lessons: allLessons, items }, { data: me }, { data: progressRows }, submissionRows] = await Promise.all([
     loadPublished(),
     supabase.from("students").select("plan, courses, early_courses").eq("id", studentId).maybeSingle(),
     supabase
       .from("video_progress")
-      .select("lesson_id, percent, completed_at")
+      .select("lesson_id, percent, completed_at, last_viewed_at")
       .eq("student_id", studentId),
     studentSubmissions(studentId),
   ]);
@@ -216,8 +218,10 @@ export async function getLessonProgress(studentId: string): Promise<LessonProgre
       lesson,
       videoPercent: lesson.video_url ? (p?.percent ?? 0) : null,
       videoCompleted: Boolean(p?.completed_at),
+      completedAt: p?.completed_at ?? null,
+      lastViewedAt: p?.last_viewed_at ?? null,
       sentences: lessonItems.length,
       submitted: lessonItems.filter((id) => submitted.has(id)).length,
     };
   });
-}
+});

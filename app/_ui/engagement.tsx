@@ -129,27 +129,6 @@ export function StudyCalendar({
   );
 }
 
-export function Missions({ missions }: { missions: Engagement["missions"] }) {
-  const done = missions.filter((m) => m.done).length;
-  return (
-    <section className={cardClass}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-bold text-zinc-900">오늘의 미션</h2>
-        <span className={`text-xs ${done === missions.length ? "font-semibold text-emerald-700" : "text-zinc-500"}`}>
-          {done === missions.length ? "🎉 오늘 미션 완료!" : `${done}/${missions.length}`}
-        </span>
-      </div>
-      <ul className="flex flex-col gap-1.5 text-sm">
-        {missions.map((m) => (
-          <li key={m.label} className={m.done ? "text-zinc-900" : "text-zinc-500"}>
-            {m.done ? "✅" : "⬜️"} {m.label}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function Badges({ badges }: { badges: Badge[] }) {
   return (
     <section className={cardClass}>

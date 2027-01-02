@@ -15,6 +15,7 @@ const NAV = [
   { href: "/teacher/lessons", label: "레슨" },
   { href: "/teacher/resources", label: "자료실" },
   { href: "/teacher/news", label: "뉴스" },
+  { href: "/teacher/missions", label: "미션" },
   { href: "/teacher/submissions", label: "쉐도잉 제출" },
   { href: "/teacher/diaries", label: "영어 일기" },
   { href: "/teacher/challenge", label: "챌린지" },

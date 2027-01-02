@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { kstDate } from "./stats";
+import { cleanNewsChunks, type NewsChunk } from "./news-chunks";
 import seedNews from "@/content/news-seed.json";
 
 export type NewsExpression = {
@@ -23,6 +24,8 @@ export type NewsLesson = {
   published_on: string;
   summary_en: string;
   summary_ko: string;
+  /** 직독직해: 문장 → 끊어 읽는 덩어리. 없으면 영어만 보여준다 */
+  chunks: NewsChunk[][] | null;
   expressions: NewsExpression[];
   quiz: NewsQuiz[];
   is_published: boolean;
@@ -90,13 +93,16 @@ const SYSTEM_PROMPT = `당신은 호주 워킹홀리데이를 준비하는 한�
 - 헤드라인과 소개글(teaser)에 있는 사실만 쓰세요. 없는 숫자·이름·사실을 지어내지 마세요.
 - summary_en: 기사 문장을 베끼지 말고 직접 쉬운 영어(B1)로 3~4문장. 호주 배경지식이 필요하면 한 문장 덧붙여도 됩니다.
 - summary_ko: summary_en의 자연스러운 한국어 번역.
+- chunks: summary_en 직독직해. 문장마다 배열 하나, 그 안에 의미 단위(보통 2~6단어)로 끊은 덩어리를 영어 순서 그대로.
+  en은 summary_en의 글자를 빠짐없이 그대로 나눈 것(구두점 포함), ko는 그 덩어리만의 뜻을 짧게. 어순을 바꾸지 말고, 이어 읽으면 이해되게.
+  예: [[{"en":"Many people go to the beach","ko":"많은 사람들이 해변에 가요"},{"en":"when it is hot.","ko":"더울 때"}]]
 - expressions: 5개. 기사 속 핵심 표현이나 호주 생활에서 바로 쓰는 표현. example은 워홀 생활(카페·쉐어하우스·농장·대중교통 등) 상황의 새 문장.
   호주식 표현이면 note에 짧게 설명 (예: arvo = afternoon).
 - quiz: 2~3개, 3지선다. 내용 이해 1개 + 표현 뜻 1~2개. answer는 0부터 시작하는 정답 번호.
 - level: "쉬움" | "보통" | "어려움", topic: 이모지 + 짧은 한국어 (예: "✈️ 여행").
 
 반드시 JSON 배열만 출력하세요 (마크다운 없이):
-[{"source_url","source_title","title_ko","topic","level","summary_en","summary_ko",
+[{"source_url","source_title","title_ko","topic","level","summary_en","summary_ko","chunks":[[{"en","ko"}]],
   "expressions":[{"phrase","meaning","example","example_ko","note?"}],
   "quiz":[{"question","choices":["","",""],"answer":0,"explain"}]}]`;
 
@@ -131,7 +137,7 @@ export async function generateNewsLessons(count = 2): Promise<{ created: number;
   const client = new Anthropic();
   const response = await client.beta.messages.create({
     model: "claude-sonnet-5-5",
-    max_tokens: 8000,
+    max_tokens: 12000,
     output_config: { effort: "low" },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
@@ -169,6 +175,7 @@ export async function generateNewsLessons(count = 2): Promise<{ created: number;
       image_url: byUrl.get(l.source_url!)!.image,
       summary_en: l.summary_en!,
       summary_ko: l.summary_ko ?? "",
+      chunks: cleanNewsChunks(l.chunks, l.summary_en!),
       expressions: l.expressions ?? [],
       quiz: (l.quiz ?? []).filter((q) => q.choices?.length && q.answer >= 0 && q.answer < q.choices.length),
     }));

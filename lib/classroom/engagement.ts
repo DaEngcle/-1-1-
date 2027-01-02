@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { kstDate } from "./stats";
+import { pickTodayLesson } from "./mission";
 import { getLessonProgress, studentActivity, studentSubmissions } from "./progress";
 
 // 학습 포인트: 영상 1분 = 1, 쉐도잉 제출 = 10, 80점 이상이면 +5
@@ -98,13 +99,12 @@ export interface Engagement {
   totalDays: number;
   bestStreak: number;
   month: { label: string; firstWeekday: number; days: CalendarDay[]; studiedDays: number };
-  missions: { label: string; done: boolean }[];
   badges: Badge[];
   /** 아직 다 안 끝낸 첫 공개 레슨 (이어서 공부하기) */
   nextLesson: { id: string; label: string } | null;
 }
 
-/** 학생 한 명의 달력·연속 학습·오늘의 미션·배지 */
+/** 학생 한 명의 달력·연속 학습·배지 */
 export async function getEngagement(studentId: string): Promise<Engagement> {
   const supabase = createServerSupabaseClient();
   const [watchRows, subs, { data: attRows }, { count: completedVideos }, lessonRows, { data: tests }] =
@@ -143,13 +143,6 @@ export async function getEngagement(studentId: string): Promise<Engagement> {
   }
   const firstWeekday = (new Date(`${monthStart}T00:00:00Z`).getUTCDay() + 6) % 7; // 월=0
 
-  const todayAct = days.get(today);
-  const missions = [
-    { label: "영상 10분 이상 보기", done: (todayAct?.watchedSeconds ?? 0) >= 600 },
-    { label: "쉐도잉 1문장 제출", done: (todayAct?.submissions ?? 0) > 0 },
-    { label: `쉐도잉 ${HIGH_SCORE}점 넘기기`, done: (todayAct?.bestScore ?? 0) >= HIGH_SCORE },
-  ];
-
   const scores = subs.filter((s) => s.status === "scored").map((s) => Number(s.overall_score ?? 0));
   const maxScore = scores.length ? Math.max(...scores) : 0;
   const weeks = new Map<number, boolean>();
@@ -181,9 +174,12 @@ export async function getEngagement(studentId: string): Promise<Engagement> {
     },
   ];
 
-  const next = lessonRows.find(
-    (r) => (r.videoPercent != null && !r.videoCompleted) || r.submitted < r.sentences,
-  )?.lesson;
+  // 오늘의 미션 '강의 듣기'와 같은 강의를 먼저 (마지막으로 보던 과정을 이어서)
+  const todayLesson = pickTodayLesson(lessonRows, (at) => kstDate(at) === today);
+  const next =
+    todayLesson && !todayLesson.done
+      ? todayLesson.row.lesson
+      : lessonRows.find((r) => (r.videoPercent != null && !r.videoCompleted) || r.submitted < r.sentences)?.lesson;
 
   return {
     nextLesson: next
@@ -201,7 +197,6 @@ export async function getEngagement(studentId: string): Promise<Engagement> {
       days: monthDays,
       studiedDays: monthDays.filter((d) => !d.future && d.level > 0).length,
     },
-    missions,
     badges,
   };
 }
